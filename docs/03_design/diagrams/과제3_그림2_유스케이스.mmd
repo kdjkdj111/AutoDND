@@ -1,0 +1,71 @@
+---
+config:
+  markdownAutoWrap: false
+  usecase:
+    wrappingWidth: 260
+    actorFontSize: 15
+    actorFontWeight: bold
+    usecaseFontSize: 13
+    nodeSpacing: 40
+    rankSpacing: 60
+---
+usecase-beta
+direction LR
+actor User("사용자 (User)")
+actor OS("Windows 11 OS")
+
+systemBoundary sys["시스템 경계 : AutoDND 제어기"]:::system
+  SET("`**분류 규칙·임계치 설정**
+ActuatorUiUnit · PolicyHistoryUnit
+[REQ-14]`")
+  STAT("`**집중 통계 조회**
+ActuatorUiUnit · PolicyHistoryUnit
+[REQ-15]`")
+  RESP("`**전환 제안 확인 및 응답**
+ActuatorUiUnit
+[REQ-10, 11, 24]`")
+  MAN("`**방해금지 수동 전환**
+ActuatorUiUnit · StateControllerUnit
+[REQ-11]`")
+  STATE("`**집중 상태 전이 및 쿨다운 제어**
+StateControllerUnit
+[REQ-07, 08, 09]`")
+  LOG("`**세션·제안 이력 기록**
+PolicyHistoryUnit
+[REQ-15, 19]`")
+  CLS("`**2단계 문맥 분류 및 워킹셋 판별**
+ContextAnalyzerUnit
+[REQ-04, 05, 06, 13]`")
+  WIN("`**활성 창 감지 및 1초 안정화**
+ContextSensorUnit
+[REQ-01, 02, 20]`")
+  IDLE("`**마지막 입력 기반 유휴·복귀 감지**
+ContextSensorUnit
+[REQ-03, 18]`")
+  DND("`**Windows 11 방해금지 ON/OFF 구동**
+ActuatorUiUnit
+[REQ-12]`")
+end
+
+%% 액터 연관
+User -- SET
+User -- STAT
+User -- RESP
+User -- MAN
+
+%% include 관계 (포함하는 쪽 → 포함되는 쪽)
+STATE ..> : include LOG
+STATE ..> : include RESP
+STATE ..> : include CLS
+STATE ..> : include DND
+CLS ..> : include WIN
+WIN ..> : include IDLE
+RESP ..> : include DND
+MAN ..> : include DND
+
+%% OS 연관
+IDLE -- OS
+WIN -- OS
+DND -- OS
+
+classDef system fill:#ffffff,stroke:#1e3a8a,stroke-width:2px,color:#1e3a8a

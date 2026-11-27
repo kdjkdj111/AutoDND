@@ -1,0 +1,65 @@
+---
+config:
+  theme: base
+  fontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+  themeVariables:
+    fontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+    fontSize: 14px
+    actorBkg: "#eff6ff"
+    actorBorder: "#1e3a8a"
+    actorTextColor: "#0f172a"
+    actorLineColor: "#94a3b8"
+    signalColor: "#334155"
+    signalTextColor: "#0f172a"
+    labelBoxBkgColor: "#e2e8f0"
+    labelBoxBorderColor: "#64748b"
+    noteBkgColor: "#f8fafc"
+    noteBorderColor: "#94a3b8"
+  sequence:
+    messageFontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+    actorFontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+    noteFontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+    actorMargin: 40
+    messageMargin: 30
+    mirrorActors: false
+---
+sequenceDiagram
+    actor User as 사용자
+    participant U1 as Unit 1 : 맥락 감지<br/>ContextSensorUnit
+    participant U2 as Unit 2 : 맥락 분석<br/>ContextAnalyzerUnit
+    participant U3 as Unit 3 : 상태 제어<br/>StateControllerUnit
+    participant U4 as Unit 4 : 구동 및 UI<br/>ActuatorUiUnit
+    participant U5 as Unit 5 : 정책 및 이력<br/>PolicyHistoryUnit
+    actor OS as Windows 11 OS
+
+    U3->>U5: 1: LoadUserPolicy() — 규칙·임계치 로드 (Unit 2도 시작 시 호출) [REQ-14]
+    U1->>OS: 2: 최상단 창 · 마지막 입력 시각 조회 (500ms 주기)
+    OS-->>U1: proc, title, idleSec
+    U1->>U1: 3: IsWindowStabilized() — 1.0초 유지 확인
+    U1->>U2: 4: AnalyzeContext(proc, title, idleSec)
+    U2->>U2: 5: ClassifyByRule → 캐시 조회 → InferByLocalModel → UpdateWorkingSet
+    U2->>U3: 6: EvaluateState(isWork, isWorkingSet, idleSec)
+    U3->>U3: 7: [업무 체류 ≥ 2분, 쿨다운 아님] PendingProposal = 진입
+    U3->>U4: 8: ShowProposal(진입 문구)
+    U4->>User: 9: 상단 오버레이 표시 (포커스 유지, 15초 카운트다운)
+
+    alt 수락
+        User->>U4: 10a: OnAcceptClick()
+        U4->>U3: OnProposalAccepted()
+        U3->>U4: SetSystemDndState(true)
+        U4->>OS: 방해금지 ON
+    else 거절
+        User->>U4: 10b: OnRejectClick()
+        U4->>U3: OnProposalRejected()
+        U3->>U3: ApplyCooldown() — 15·30·60분 재제안 억제
+    else 15초 무응답
+        U4->>U3: 10c: OnProposalExpired() — 오버레이만 닫음, 거절로 세지 않음
+    end
+
+    U3->>U5: 11: SaveProposalResult(진입, 수락·거절·무응답)
+
+    Note over User,OS: ··· 방해금지 활성화 중 입력 유휴가 15분에 도달 (REQ-08 : 제안 없이 해제) ···
+
+    U3->>U4: 12: SetSystemDndState(false)
+    U4->>OS: 방해금지 OFF
+    U3->>U5: 13: SaveSessionLog(SessionStartTime, 마지막 입력 시각)

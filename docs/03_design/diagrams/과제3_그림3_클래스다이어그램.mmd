@@ -1,0 +1,118 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+    fontSize: 14px
+    primaryColor: "#eff6ff"
+    primaryBorderColor: "#1e3a8a"
+    lineColor: "#334155"
+  class:
+    hideEmptyMembersBox: true
+---
+classDiagram
+direction LR
+
+class ContextSensorUnit {
+  <<Unit 1 · 맥락 감지 유닛>>
+  -CandidateWindow : WindowInfo
+  -LastConfirmedWindow : WindowInfo
+  -PollingTimer : Timer 500ms
+  -StabilizeThreshold : double = 1.0s
+  +PollActiveWindow() void
+  +GetIdleSeconds() int
+  +IsWindowStabilized(proc, title) bool
+}
+
+class ContextAnalyzerUnit {
+  <<Unit 2 · 맥락 분석 유닛>>
+  -RuleTable : Map~string, Category~
+  -TitleResultCache : LruCache 최대 500건
+  -ActiveWorkingSet : Queue~string~
+  -OnnxSession : InferenceSession
+  +AnalyzeContext(proc, title, idleSec) void
+  +ClassifyByRule(procName) Category
+  +InferByLocalModel(title) float
+  +UpdateWorkingSet(procName) bool
+}
+
+class StateControllerUnit {
+  <<Unit 3 · 상태 제어 유닛>>
+  -CurrentState : FocusState
+  -WorkStaySeconds : double
+  -NonWorkStaySeconds : double
+  -PendingProposal : ProposalType
+  -CooldownUntil : DateTime
+  -RejectCount : int
+  -SessionStartTime : DateTime
+  -Policy : UserPolicyConfig
+  +EvaluateState(isWork, isWorkingSet, idleSec) void
+  +OnProposalAccepted() void
+  +OnProposalRejected() void
+  +OnProposalExpired() void
+  +RequestManualToggle() void
+  -TransitionTo(nextState) void
+  -ApplyCooldown() void
+}
+
+class ActuatorUiUnit {
+  <<Unit 4 · 구동 및 UI 유닛>>
+  -OverlayWindow : NoActivateOverlay
+  -CountdownSeconds : int = 15
+  -SystemDndEnabled : bool
+  -TrayIcon : NotifyIcon
+  -SettingsWindow : SettingsForm
+  +ShowProposal(message) void
+  +OnAcceptClick() void
+  +OnRejectClick() void
+  +OnManualToggleClick() void
+  +SetSystemDndState(enable) bool
+  +OpenSettingsWindow() void
+}
+
+class PolicyHistoryUnit {
+  <<Unit 5 · 정책 및 이력 유닛>>
+  -LocalDbConnection : SQLiteConnection
+  -CurrentPolicy : UserPolicyConfig
+  +LoadUserPolicy() UserPolicyConfig
+  +SaveUserPolicy(config) void
+  +SaveSessionLog(startTime, endTime) void
+  +SaveProposalResult(type, result) void
+  +GetFocusStatistics(days) StatsSummary
+}
+
+class UserPolicyConfig {
+  <<구조체>>
+  +AppRules : Map~string, Category~
+  +EnterSec : int = 120
+  +ExitSec : int = 600
+  +AwaySec : int = 900
+  +CooldownMinutes : int[] = 15·30·60
+}
+
+class StatsSummary {
+  <<구조체>>
+  +FocusMinutes : int
+  +ProposalCount : int
+  +AcceptCount : int
+  +AcceptRate : double
+}
+
+%% 호출 관계 (화살표 = 호출 방향)
+ContextSensorUnit "1" --> "1" ContextAnalyzerUnit : AnalyzeContext(proc, title, idleSec)
+ContextAnalyzerUnit "1" --> "1" StateControllerUnit : EvaluateState(isWork, isWorkingSet, idleSec)
+ActuatorUiUnit <-- StateControllerUnit : ShowProposal · SetSystemDndState
+ActuatorUiUnit --> StateControllerUnit : OnProposalAccepted·Rejected·Expired · RequestManualToggle
+PolicyHistoryUnit <-- ContextAnalyzerUnit : LoadUserPolicy()
+PolicyHistoryUnit <-- StateControllerUnit : SaveSessionLog · SaveProposalResult · LoadUserPolicy
+PolicyHistoryUnit <-- ActuatorUiUnit : SaveUserPolicy · GetFocusStatistics
+UserPolicyConfig <.. PolicyHistoryUnit : «반환» 스탬프 결합
+StatsSummary <.. PolicyHistoryUnit : «반환» 스탬프 결합
+
+style ContextSensorUnit fill:#eff6ff,stroke:#1e3a8a,stroke-width:2px
+style ContextAnalyzerUnit fill:#eff6ff,stroke:#1e3a8a,stroke-width:2px
+style StateControllerUnit fill:#eff6ff,stroke:#1e3a8a,stroke-width:2px
+style ActuatorUiUnit fill:#f0f9ff,stroke:#0284c7,stroke-width:2px
+style PolicyHistoryUnit fill:#f0fdfa,stroke:#0f766e,stroke-width:2px
+style UserPolicyConfig fill:#f8fafc,stroke:#475569,stroke-width:2px
+style StatsSummary fill:#f8fafc,stroke:#475569,stroke-width:2px

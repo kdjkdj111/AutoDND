@@ -1,0 +1,52 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Malgun Gothic, 맑은 고딕, sans-serif", "fontSize": "14px", "lineColor": "#334155", "edgeLabelBackground": "#ffffff", "clusterBkg": "#ffffff", "clusterBorder": "#1e3a8a"}, "flowchart": {"curve": "basis", "nodeSpacing": 26, "rankSpacing": 55, "wrappingWidth": 340, "subGraphTitleMargin": {"top": 10, "bottom": 18}}}}%%
+flowchart LR
+    U["<span style='font-size:46px'>🧍</span><br/><b>사용자 (User)</b><br/>지식근로자 · 학습자"]:::actor
+
+    subgraph SYS["<b>시스템 경계 : AutoDND 제어기</b>"]
+        SET(["<b>분류 규칙·임계치 설정</b><br/>ActuatorUiUnit · PolicyHistoryUnit<br/>[REQ-14]"]):::teal
+        STAT(["<b>집중 통계 조회</b><br/>ActuatorUiUnit · PolicyHistoryUnit<br/>[REQ-15]"]):::teal
+        STATE(["<b>집중 상태 전이 및 쿨다운 제어</b><br/>StateControllerUnit<br/>[REQ-07, 08, 09]"]):::blue
+        MAN(["<b>방해금지 수동 전환</b><br/>ActuatorUiUnit · StateControllerUnit<br/>[REQ-11]"]):::sky
+        LOG(["<b>세션·제안 이력 기록</b><br/>PolicyHistoryUnit<br/>[REQ-15, 19]"]):::teal
+        CLS(["<b>2단계 문맥 분류 및 워킹셋 판별</b><br/>ContextAnalyzerUnit<br/>[REQ-04, 05, 06, 13]"]):::blue
+        RESP(["<b>전환 제안 확인 및 응답</b><br/>ActuatorUiUnit<br/>[REQ-10, 11, 24]"]):::sky
+        WIN(["<b>활성 창 감지 및 1초 안정화</b><br/>ContextSensorUnit<br/>[REQ-01, 02, 20]"]):::blue
+        DND(["<b>Windows 11 방해금지 ON/OFF 구동</b><br/>ActuatorUiUnit<br/>[REQ-12]"]):::sky
+        IDLE(["<b>마지막 입력 기반 유휴·복귀 감지</b><br/>ContextSensorUnit<br/>[REQ-03, 18]"]):::blue
+    end
+
+    OS["<span style='font-size:46px'>🖥️</span><br/><b>Windows 11 OS</b><br/>창 관리 · 입력 · DND"]:::actor
+
+    %% 액터 연관 (실선)
+    U --- SET
+    U --- STAT
+    U --- RESP
+    U --- MAN
+
+    %% include 관계 (점선, 포함하는 쪽 → 포함되는 쪽)
+    STATE -.->|"«include» 기록"| LOG
+    STATE -.->|"«include» 분석 결과"| CLS
+    STATE -.->|"«include» 제안 표시"| RESP
+    CLS -.->|"«include»"| WIN
+    WIN -.->|"«include»"| IDLE
+    RESP -.->|"«include» 수락 시"| DND
+    MAN -.->|"«include»"| DND
+    STATE -.->|"«include» 자리비움 시 해제"| DND
+
+    %% OS 연관 (실선)
+    IDLE --- OS
+    WIN --- OS
+    DND --- OS
+
+    %% 배치용 보이지 않는 링크
+    U ~~~ STATE
+
+    classDef actor fill:none,stroke:none,color:#0f172a
+    classDef teal fill:#f0fdfa,stroke:#0f766e,stroke-width:2px,color:#0f172a
+    classDef sky fill:#f0f9ff,stroke:#0284c7,stroke-width:2px,color:#0f172a
+    classDef blue fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#0f172a
+    style SYS fill:#ffffff,stroke:#1e3a8a,stroke-width:2.5px,color:#1e3a8a
+    linkStyle 0,1,2,3,12,13,14 stroke:#334155,stroke-width:1.6px
+    linkStyle 4 stroke:#0f766e,stroke-width:1.6px
+    linkStyle 5,7,8 stroke:#2563eb,stroke-width:1.6px
+    linkStyle 6,9,10,11 stroke:#0284c7,stroke-width:1.6px

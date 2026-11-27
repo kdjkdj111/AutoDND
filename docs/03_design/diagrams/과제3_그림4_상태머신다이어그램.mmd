@@ -1,0 +1,49 @@
+---
+config:
+  theme: base
+  fontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+  themeVariables:
+    fontFamily: "Malgun Gothic, 맑은 고딕, sans-serif"
+    fontSize: 14px
+    lineColor: "#334155"
+    edgeLabelBackground: "#ffffff"
+  markdownAutoWrap: false
+  state:
+    wrappingWidth: 380
+---
+stateDiagram-v2
+direction LR
+
+state "1. 대기 (IDLE)" as IDLE
+state "2. 작업 탐색 (EXPLORING)" as EXPLORING
+state "3. 방해금지 활성화 (ACTIVE)" as ACTIVE
+state "4. 휴식 감지 (REST)" as REST
+
+IDLE : DND OFF · 업무 체류 없음
+EXPLORING : 업무 체류 시간 누적
+ACTIVE : OS DND ON · 비업무 체류 누적
+REST : 자리비움 · DND OFF
+
+[*] --> IDLE
+IDLE --> EXPLORING : [업무 창 또는 워킹셋]
+EXPLORING --> IDLE : [비업무 창]<br/>/ 체류 시간 초기화
+EXPLORING --> EXPLORING : [2분 도달 · 쿨다운 아님]<br/>/ ShowProposal(진입)<br/>거절 / ApplyCooldown()<br/>무응답 / 체류 시간 초기화
+EXPLORING --> ACTIVE : OnProposalAccepted() 또는<br/>RequestManualToggle()<br/>/ DND ON, 세션 시작
+IDLE --> ACTIVE : 수동 켜기<br/>RequestManualToggle()<br/>/ DND ON, 세션 시작
+ACTIVE --> ACTIVE : [비업무 10분 · 쿨다운 아님]<br/>/ ShowProposal(해제)<br/>거절 / ApplyCooldown()<br/>무응답 / 체류 시간 초기화
+ACTIVE --> IDLE : 해제 제안 수락<br/>또는 수동 끄기<br/>/ DND OFF, 세션 기록
+ACTIVE --> REST : [유휴 15분] 제안 없이<br/>/ DND OFF, 세션 기록
+REST --> EXPLORING : [입력 재개] 작업 복귀<br/>/ 체류 시간 초기화
+
+note right of REST
+  쿨다운은 상태가 아닌 전이 조건
+  · 현재 시각 < CooldownUntil 이면 제안하지 않음
+  · 연속 거절 1회 15분, 2회 30분, 3회 이상 60분 억제
+  · 무응답은 거절로 세지 않고 체류 시간만 초기화
+  · 수락하면 RejectCount = 0
+end note
+
+classDef base fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#1e3a8a
+classDef on fill:#f0fdfa,stroke:#0f766e,stroke-width:2px,color:#0f766e
+class IDLE, EXPLORING, REST base
+class ACTIVE on
