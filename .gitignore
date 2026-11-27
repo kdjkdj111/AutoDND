@@ -1,0 +1,26 @@
+# .NET build & IDE artifacts
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln.docstates
+TestResults/
+publish/
+
+# Local ONNX model weights (>100MB GitHub limit) - download via scripts/download-model.ps1
+/models/
+*.onnx
+*.bpe.model
+
+# Runtime local SQLite data
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# OS files
+Thumbs.db
+.DS_Store
+desktop.ini
